@@ -199,11 +199,11 @@
     .cp-chip small { color: var(--muted); display: block; font-size: 10px; }
     .cp-chip.done small { color: #a7f3d0; }
 
-    /* Inputs */
+    /* Inputs & Dropdown */
     .field { margin-bottom: 13px; }
     label { display: block; font-size: 12px; font-weight: 600; color: #e2e8f0; margin-bottom: 6px; }
     .req { color: #fca5a5; }
-    input[type="text"], textarea {
+    input[type="text"], select, textarea {
       width: 100%;
       padding: 12px 14px;
       border-radius: 16px;
@@ -216,7 +216,11 @@
       -webkit-backdrop-filter: blur(12px);
       transition: all 0.2s ease;
     }
-    input:focus, textarea:focus {
+    select option {
+      background: #0b1426;
+      color: #f8fafc;
+    }
+    input:focus, select:focus, textarea:focus {
       border-color: rgba(103,232,249,0.75);
       box-shadow: 0 0 0 3px rgba(34,211,238,0.22);
       background: rgba(5, 10, 24, 0.65);
@@ -405,7 +409,9 @@
       <div class="card-title"><span>1. Identitas & Scan Titik QR</span></div>
       <div class="field">
         <label>Nama Petugas Security <span class="req">*</span></label>
-        <input type="text" id="petugas" placeholder="Contoh: Budi Santoso" />
+        <select id="petugas">
+          <option value="">-- Pilih Nama Security --</option>
+        </select>
       </div>
       <button class="btn btn-primary" id="btnOpenScan" onclick="toggleScanner()">📷 Scan QR Titik Patroli</button>
       <div class="scanner-shell" id="scannerShell">
@@ -459,6 +465,19 @@
       { ID_TITIK: 'TFT-P08', NAMA_LOKASI: 'Titik Patroli 08', LAT: -6.269557856414113, LNG: 107.20597149889475, RADIUS_M: 25 }
     ];
 
+    // Fallback 9 nama security asli Pool TFT
+    let MASTER_SECURITY = [
+      'Dudi Iskandar',
+      'Juju Sukarno',
+      'Suhandoko',
+      'Samsudin',
+      'Wastam',
+      'Dedi Agus Surya',
+      'Boby Subiardi',
+      'Wawan Ridwan',
+      'Suharna'
+    ];
+
     const CHECKLIST_ITEMS = [
       { key: 'banSerep', label: '1. Ban Serep & Velg' },
       { key: 'kacaSpion', label: '2. Kaca Spion' },
@@ -477,9 +496,8 @@
     let currentSlot = null;
 
     window.addEventListener('DOMContentLoaded', () => {
-      const savedPetugas = localStorage.getItem('tft_petugas');
-      if (savedPetugas) document.getElementById('petugas').value = savedPetugas;
-      document.getElementById('petugas').addEventListener('input', e => localStorage.setItem('tft_petugas', e.target.value));
+      renderSecurityDropdown();
+      document.getElementById('petugas').addEventListener('change', e => localStorage.setItem('tft_petugas', e.target.value));
 
       renderChecklist();
       updateClockAndSlot();
@@ -504,21 +522,34 @@
       document.getElementById('netText').textContent = online ? 'Online • Google Sheets' : 'Offline • Mode Antrean';
     }
 
+    function renderSecurityDropdown() {
+      const sel = document.getElementById('petugas');
+      const saved = localStorage.getItem('tft_petugas') || '';
+      sel.innerHTML = '<option value="">-- Pilih Nama Security --</option>' +
+        MASTER_SECURITY.map(n => `<option value="${n}" ${n === saved ? 'selected' : ''}>${n}</option>`).join('');
+    }
+
     async function loadMasterFromGAS() {
       try {
         const res = await fetch(GAS_URL);
         const json = await res.json();
-        if (json.status === 'ok' && Array.isArray(json.titik) && json.titik.length) {
-          MASTER_TITIK = json.titik.map(t => ({
-            ID_TITIK: String(t.ID_TITIK).trim().toUpperCase(),
-            NAMA_LOKASI: String(t.NAMA_LOKASI || t.ID_TITIK),
-            LAT: parseFloat(t.LAT),
-            LNG: parseFloat(t.LNG),
-            RADIUS_M: parseFloat(t.RADIUS_M) || 25
-          }));
-          renderChips();
+        if (json.status === 'ok') {
+          if (Array.isArray(json.titik) && json.titik.length) {
+            MASTER_TITIK = json.titik.map(t => ({
+              ID_TITIK: String(t.ID_TITIK).trim().toUpperCase(),
+              NAMA_LOKASI: String(t.NAMA_LOKASI || t.ID_TITIK),
+              LAT: parseFloat(t.LAT),
+              LNG: parseFloat(t.LNG),
+              RADIUS_M: parseFloat(t.RADIUS_M) || 25
+            }));
+            renderChips();
+          }
+          if (Array.isArray(json.security) && json.security.length) {
+            MASTER_SECURITY = json.security;
+            renderSecurityDropdown();
+          }
         }
-      } catch (e) { console.log('Pakai fallback titik lokal'); }
+      } catch (e) { console.log('Pakai fallback lokal'); }
     }
 
     function getSlotInfo() {
@@ -730,7 +761,7 @@
       const deskripsi = document.getElementById('deskripsi').value.trim();
       const hasNok = Object.values(checklistState).includes('NOT OK');
 
-      if (!petugas) return showToast('Isi nama petugas dulu!');
+      if (!petugas) return showToast('Pilih nama petugas dulu!');
       if (!currentScan) return showToast('Scan QR titik patroli dulu!');
       if (hasNok && !deskripsi) return showToast('Ada item NOT OK — wajib isi deskripsi!');
       if (!compressedBase64) return showToast('Ambil foto live terlebih dahulu!');
