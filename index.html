@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#050914" />
   <title>Security Monitoring System — Pool TFT</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg-deep: #050914;
@@ -364,6 +366,30 @@
       white-space: nowrap;
     }
     .toast.show { display: block; }
+    /* Peta Area Pool TFT */
+#patrolMap {
+  width: 100%;
+  height: 290px;
+  border-radius: 16px;
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  z-index: 1;
+  background: #0b1426;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
   </style>
 </head>
 <body>
@@ -412,7 +438,19 @@
   </button>
 </div>
     </div>
-
+<!-- Peta Area Pool TFT -->
+<div class="card glass">
+  <div class="card-title">
+    <span>🗺️ Peta Area & Titik Patroli (Radius 30m)</span>
+    <button class="btn btn-glass btn-sm" style="width:auto; padding:5px 10px; font-size:11px;" onclick="centerKeLokasiSaya()">🎯 Posisi Saya</button>
+  </div>
+  <div id="patrolMap"></div>
+  <div class="map-legend">
+    <span><i class="legend-dot" style="background:#22d3ee;"></i>Belum Scan</span>
+    <span><i class="legend-dot" style="background:#10b981;"></i>Sudah Selesai</span>
+    <span><i class="legend-dot" style="background:#3b82f6; border:1px solid #fff;"></i>Posisi GPS Kamu</span>
+  </div>
+</div>
     <!-- Step 1: Identitas & Scan QR -->
     <div class="card glass">
       <div class="card-title"><span>1. Identitas & Scan Titik QR</span></div>
@@ -1002,6 +1040,96 @@ function copyTeksLaporanWA() {
     alert('Teks laporan berhasil disalin!');
   });
 }
+// === PETA AREA POOL TFT (LEAFLET SATELIT RINGAN) ===
+let patrolMap = null;
+let userMarker = null;
+let userAccCircle = null;
+const mapLayers = {}; // simpan marker & circle per idTitik
+
+// Daftar koordinat dari MASTER_TITIK
+const TITIK_COORDS = [
+  { id: 'TFT-P01', nama: 'Titik Patroli 01', lat: -6.269435879257952, lng: 107.20528217118209, r: 30 },
+  { id: 'TFT-P02', nama: 'Titik Patroli 02', lat: -6.269253913286622, lng: 107.20544779758174, r: 30 },
+  { id: 'TFT-P03', nama: 'Titik Patroli 03', lat: -6.269094609687865, lng: 107.20569858412216, r: 30 },
+  { id: 'TFT-P04', nama: 'Titik Patroli 04', lat: -6.268981297474947, lng: 107.205864210532,   r: 30 },
+  { id: 'TFT-P05', nama: 'Titik Patroli 05', lat: -6.2689079777965215, lng: 107.20601106146931, r: 30 },
+  { id: 'TFT-P06', nama: 'Titik Patroli 06', lat: -6.269132602596905, lng: 107.20610158601973, r: 30 },
+  { id: 'TFT-P07', nama: 'Titik Patroli 07', lat: -6.269300, lng: 107.205900, r: 30 }, // silakan sesuaikan dg baris 8 MASTER_TITIK
+  { id: 'TFT-P08', nama: 'Titik Patroli 08', lat: -6.269450, lng: 107.205650, r: 30 }  // silakan sesuaikan dg baris 9 MASTER_TITIK
+];
+
+function initPatrolMap() {
+  if (patrolMap) return;
+  patrolMap = L.map('patrolMap', {
+    zoomControl: true,
+    attributionControl: false
+  }).setView([-6.26918, 107.20572], 18);
+
+  // Layer Satelit Esri (gratis & ringan)
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 20
+  }).addTo(patrolMap);
+
+  TITIK_COORDS.forEach((t) => {
+    const circle = L.circle([t.lat, t.lng], {
+      radius: t.r,
+      color: '#22d3ee',
+      fillColor: '#22d3ee',
+      fillOpacity: 0.16,
+      weight: 1.5
+    }).addTo(patrolMap);
+
+    const marker = L.circleMarker([t.lat, t.lng], {
+      radius: 7,
+      color: '#ffffff',
+      weight: 1.5,
+      fillColor: '#22d3ee',
+      fillOpacity: 1
+    }).addTo(patrolMap).bindPopup(`<b>${t.id}</b><br>${t.nama}<br>Radius: ${t.r} m`);
+
+    mapLayers[t.id] = { circle, marker };
+  });
+
+  // Pantau posisi GPS petugas real-time
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition((pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      if (!userMarker) {
+        userMarker = L.circleMarker([latitude, longitude], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#3b82f6',
+          fillOpacity: 1
+        }).addTo(patrolMap).bindPopup('<b>Posisi Kamu</b>');
+
+        userAccCircle = L.circle([latitude, longitude], {
+          radius: Math.min(accuracy, 40),
+          color: '#3b82f6',
+          fillColor: '#3b82f6',
+          fillOpacity: 0.1,
+          weight: 1
+        }).addTo(patrolMap);
+      } else {
+        userMarker.setLatLng([latitude, longitude]);
+        userAccCircle.setLatLng([latitude, longitude]).setRadius(Math.min(accuracy, 40));
+      }
+    }, null, { enableHighAccuracy: true, maximumAge: 5000 });
+  }
+}
+
+function centerKeLokasiSaya() {
+  if (userMarker && patrolMap) {
+    patrolMap.setView(userMarker.getLatLng(), 19);
+  } else {
+    alert('Sinyal GPS belum terdeteksi, pastikan izin lokasi aktif ya bro!');
+  }
+}
+
+// Jalankan peta otomatis saat halaman selesai dibuka
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(initPatrolMap, 400);
+});
   </script>
 </body>
 </html>
