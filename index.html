@@ -901,24 +901,45 @@ function updateTombolWA(slotKey) {
 function susunTeksLaporan(cache) {
   const ids = Object.keys(cache.items).sort();
   const sample = cache.items[ids[0]] || {};
-  let teks = `*LAPORAN PATROLI SECURITY — POOL TFT*\n`;
-  teks += `Slot: ${cache.slotKey || '-'}\n`;
-  teks += `Petugas: ${sample.petugas || '-'}\n`;
-  teks += `Total Titik: ${ids.length}/8\n`;
-  teks += `--------------------------\n\n`;
+  const dropdownPetugas = document.getElementById('petugas')?.value || '';
+  const namaPetugas = sample.petugas || dropdownPetugas || '-';
+  const slotText = document.getElementById('slotLabel')?.textContent.trim() || cache.slotKey || '-';
+
+  // Format tanggal DD/MM/YY
+  const now = new Date();
+  const tgl = String(now.getDate()).padStart(2, '0');
+  const bln = String(now.getMonth() + 1).padStart(2, '0');
+  const thn = String(now.getFullYear()).slice(-2);
+  const tanggalStr = `${tgl}/${bln}/${thn}`;
+
+  // Cek apakah ada titik yang berstatus NOT OK
+  const adaTemuan = ids.some((id) => {
+    const it = cache.items[id];
+    const cek = (it.checklist || '').toUpperCase();
+    return cek.includes('NOT OK') || cek.includes('NOK');
+  });
+
+  let teks = `*LAPORAN PATROLI SECURITY - POOL TFT*\n`;
+  teks += `Slot: ${slotText}\n`;
+  teks += `Petugas: ${namaPetugas}\n`;
+  teks += `Total Titik: ${ids.length} Titik\n`;
+  teks += `-------------------------\n`;
+
+  if (!adaTemuan && ids.length > 0) {
+    teks += `Giat patroli area TFT terpantau Aman & Kondusif, taruna yang menonjol nihil.\n\n`;
+  } else {
+    teks += `Berikut hasil temuan beberapa titik:\n\n`;
+  }
 
   ids.forEach((id, i) => {
     const it = cache.items[id];
-    const statusChecklist = it.checklist || 'OK';
-    teks += `*${i + 1}. ${id} (${it.nama || 'Titik Patroli'})*\n`;
-    teks += `Status: ${statusChecklist}\n`;
-    if (it.deskripsi && it.deskripsi.trim() !== '') {
-      teks += `Catatan: ${it.deskripsi.trim()}\n`;
-    }
-    teks += `\n`;
+    const labelTitik = it.nama || id;
+    const desc = (it.deskripsi || '').trim();
+    const isiLaporan = desc !== '' ? desc : 'OK';
+    teks += `${i + 1}. ${labelTitik} : ${isiLaporan}\n`;
   });
 
-  teks += `_Dikirim otomatis via Pool TFT Patrol App_`;
+  teks += `\n_Dikirim otomatis via Pool TFT Patrol App (${tanggalStr})_`;
   return teks;
 }
 
