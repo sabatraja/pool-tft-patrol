@@ -934,7 +934,7 @@ function base64ToFile(dataUrl, filename) {
 }
 
 async function shareLaporanWA() {
-  const slotKey = document.getElementById('slotLabel').textContent.trim();
+  const slotKey = currentSlot.slotKey;
   const cache = getWaCache(slotKey);
   const ids = Object.keys(cache.items).sort();
 
@@ -974,7 +974,7 @@ async function shareLaporanWA() {
 }
 
 function copyTeksLaporanWA() {
-  const slotKey = document.getElementById('slotLabel').textContent.trim();
+ const slotKey = currentSlot.slotKey;
   const cache = getWaCache(slotKey);
   const teks = susunTeksLaporan(cache);
   navigator.clipboard.writeText(teks).then(() => {
