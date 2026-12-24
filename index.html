@@ -849,6 +849,7 @@
         markDone(currentSlot.slotKey, currentScan.idTitik);
         resetForm();
         showToast('✅ Laporan terkirim ke Google Sheets!');
+        playTingSound();
       } catch (err) {
         const q = getQueue();
         q.push(payload);
