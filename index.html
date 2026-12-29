@@ -772,6 +772,9 @@
       💾 Simpan Unit Keluar-Masuk
     </button>
     <div id="unitSubmitMsg" class="info-box" style="display:none;"></div>
+   <button type="button" class="btn btn-glass" id="btnShareUnitWA" style="margin-top:10px;" onclick="shareUnitToWA()">
+      📲 Share Laporan & Foto ke WhatsApp
+    </button> 
   </div>
 </div>
   <div class="toast" id="toast"></div>
@@ -1743,6 +1746,8 @@ async function submitUnitKeluarMasuk() {
    if (json.status === 'success') {
           msg.className = 'info-box ok';
           msg.textContent = `✅ Tersimpan! (${json.jumlahFoto} foto terupload ke Drive)`;
+     lastUnitDataWA = { ...payload };
+      lastUnitFotosWA = [...unitFotosCompressed];
           document.getElementById('unitCustomer').value = '';
           document.getElementById('unitRangka').value = '';
           document.getElementById('unitStatus').value = '';
@@ -1762,6 +1767,62 @@ async function submitUnitKeluarMasuk() {
     btn.disabled = false;
     btn.textContent = '💾 Simpan Unit Keluar-Masuk';
   }
+}
+    let lastUnitDataWA = null;
+let lastUnitFotosWA = [];
+
+function base64ToFile(base64, filename) {
+  const arr = base64.split(',');
+  const mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) u8arr[n] = bstr.charCodeAt(n);
+  return new File([u8arr], filename, { type: mime });
+}
+
+async function shareUnitToWA() {
+  const petugas = document.getElementById('unitPetugas').value.trim() || lastUnitDataWA?.petugas || '-';
+  const customer = document.getElementById('unitCustomer').value.trim() || lastUnitDataWA?.customer || '-';
+  const rangka = document.getElementById('unitRangka').value.trim() || lastUnitDataWA?.nomorRangka || '-';
+  const status = document.getElementById('unitStatus').value || lastUnitDataWA?.status || '-';
+  const site = document.getElementById('unitSite').value || lastUnitDataWA?.site || '-';
+  const ket = document.getElementById('unitKeterangan').value.trim() || lastUnitDataWA?.keterangan || '-';
+  const fotos = unitFotosCompressed.length > 0 ? unitFotosCompressed : lastUnitFotosWA;
+
+  if (customer === '-' && rangka === '-') {
+    alert('Isi atau simpan dulu data unit sebelum share ke WhatsApp!');
+    return;
+  }
+
+  const waktu = new Date().toLocaleString('id-ID');
+  const teks =
+    `*LAPORAN UNIT KELUAR-MASUK*\n` +
+    `🕒 Waktu: ${waktu}\n` +
+    `👮 Petugas: ${petugas}\n` +
+    `🏢 Customer: ${customer}\n` +
+    `🔢 No. Rangka: ${rangka}\n` +
+    `🔄 Status: *${status}*\n` +
+    `📍 Site: ${site}\n` +
+    `📝 Keterangan: ${ket}`;
+
+  const files = fotos.map((b64, i) => base64ToFile(b64, `unit_${rangka}_${i + 1}.jpg`));
+
+  if (navigator.canShare && files.length > 0 && navigator.canShare({ files })) {
+    try {
+      await navigator.share({
+        title: 'Laporan Unit Keluar-Masuk',
+        text: teks,
+        files: files
+      });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  // Fallback jika browser tidak dukung share file (misal di laptop)
+  window.open(`https://wa.me/?text=${encodeURIComponent(teks)}`, '_blank');
 }
   </script>
 </body>
