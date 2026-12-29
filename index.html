@@ -502,7 +502,61 @@
   object-fit: cover;
   display: none;
 }
-.security-photo-box img.show { display: block; }    
+.security-photo-box img.show { display: block; } 
+    /* ===== TAB NAVIGASI ===== */
+.tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tab-btn {
+  padding: 11px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.06);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tab-btn.active {
+  background: linear-gradient(135deg, #22d3ee 0%, #0ea5e9 100%);
+  color: #021324;
+  border-color: transparent;
+}
+.foto-grid-preview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.foto-thumb-wrap {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.22);
+  aspect-ratio: 1;
+}
+.foto-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.foto-thumb-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(239,68,68,0.9);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
   </style>
 </head>
 <body>
@@ -541,6 +595,7 @@
 
   <div class="app-shell">
     <!-- Topbar -->
+    
     <div class="topbar glass">
       <div>
         <h1 class="brand-title">🛡️ Pool TFT Patrol</h1>
@@ -554,7 +609,12 @@
         <button class="queue-pill" id="queuePill" onclick="syncQueue()">⏳ <span id="queueCount">0</span> Antrean</button>
       </div>
     </div>
-
+<!-- Tombol Tab -->
+<div class="tab-bar">
+  <button type="button" class="tab-btn active" id="btnTabPatroli" onclick="switchTab('patroli')">🛡️ Patroli</button>
+  <button type="button" class="tab-btn" id="btnTabUnit" onclick="switchTab('unit')">🚛 Unit Keluar-Masuk</button>
+</div>
+<div id="tabPatroli">
     <!-- Slot Timer 35 Menit -->
     <div class="card glass">
       <div class="slot-grid">
@@ -651,7 +711,66 @@
       <button class="btn btn-success" id="btnSubmit" onclick="submitPatroli()">✅ Kirim Laporan Patroli</button>
     </div>
   </div>
+</div> <!-- tutup tabPatroli -->
 
+<!-- Form Unit Keluar-Masuk -->
+<div id="tabUnit" style="display:none;">
+  <div class="card glass">
+    <div class="card-title">🚛 Input Unit Keluar - Masuk</div>
+
+    <div class="field">
+      <label>Nama Petugas / Security</label>
+      <input type="text" id="unitPetugas" readonly style="opacity:0.85;" />
+    </div>
+
+    <div class="field">
+      <label>Nama Customer <span class="req">*</span></label>
+      <input type="text" id="unitCustomer" placeholder="Contoh: PT Kaisar / Foton" />
+    </div>
+
+    <div class="field">
+      <label>Nomor Rangka <span class="req">*</span></label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="unitRangka" placeholder="Ketik atau scan barcode/QR" style="flex:1;" />
+        <button type="button" class="btn btn-glass btn-sm" style="width:auto; flex-shrink:0;" onclick="toggleUnitScanner()">📷 Scan</button>
+      </div>
+      <div id="unitScannerBox" style="display:none; margin-top:10px; border-radius:14px; overflow:hidden; border:1px solid rgba(103,232,249,0.45);">
+        <div id="unitReader"></div>
+        <button type="button" class="btn btn-danger btn-sm" style="border-radius:0;" onclick="stopUnitScanner()">Tutup Kamera</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Keluar - Masuk <span class="req">*</span></label>
+      <select id="unitStatus">
+        <option value="">-- Pilih Status --</option>
+        <option value="MASUK">MASUK</option>
+        <option value="KELUAR">KELUAR</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Site <span class="req">*</span></label>
+      <select id="unitSite">
+        <option value="">-- Pilih Site --</option>
+        <option value="SJP">SJP (Pabrik)</option>
+        <option value="TFT">TFT (Pool TFT)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Foto Unit (Maks. 10 Foto, Otomatis Kompres)</label>
+      <input type="file" id="unitFotoInput" accept="image/*" multiple capture="environment" onchange="handleUnitFotos(event)" />
+      <div style="font-size:11px; color:#94a3b8; margin-top:4px;" id="unitFotoCount">0 / 10 foto dipilih</div>
+      <div class="foto-grid-preview" id="unitFotoGrid"></div>
+    </div>
+
+    <button type="button" class="btn btn-success" id="btnSubmitUnit" onclick="submitUnitKeluarMasuk()">
+      💾 Simpan Unit Keluar-Masuk
+    </button>
+    <div id="unitSubmitMsg" class="info-box" style="display:none;"></div>
+  </div>
+</div>
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1498,6 +1617,147 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('loginOverlay').classList.add('hidden');
   }
 });
+    // ===== LOGIKA TAB UNIT KELUAR-MASUK =====
+let unitFotosCompressed = [];
+let unitQrScanner = null;
+
+function switchTab(tab) {
+  const isPatroli = tab === 'patroli';
+  document.getElementById('tabPatroli').style.display = isPatroli ? 'block' : 'none';
+  document.getElementById('tabUnit').style.display = isPatroli ? 'none' : 'block';
+  document.getElementById('btnTabPatroli').classList.toggle('active', isPatroli);
+  document.getElementById('btnTabUnit').classList.toggle('active', !isPatroli);
+  if (!isPatroli) {
+    const nama = document.getElementById('activePetugasName')?.textContent || '';
+    document.getElementById('unitPetugas').value = nama !== '-' ? nama : (document.getElementById('petugas')?.value || '');
+  }
+}
+
+function toggleUnitScanner() {
+  const box = document.getElementById('unitScannerBox');
+  if (box.style.display === 'block') return stopUnitScanner();
+  box.style.display = 'block';
+  unitQrScanner = new Html5Qrcode('unitReader');
+  unitQrScanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 240, height: 140 } },
+    (decodedText) => {
+      document.getElementById('unitRangka').value = decodedText.trim();
+      stopUnitScanner();
+    }
+  ).catch(err => alert('Gagal membuka kamera: ' + err));
+}
+
+function stopUnitScanner() {
+  const box = document.getElementById('unitScannerBox');
+  box.style.display = 'none';
+  if (unitQrScanner) {
+    unitQrScanner.stop().then(() => unitQrScanner.clear()).catch(() => {});
+    unitQrScanner = null;
+  }
+}
+
+function compressImageFile(file, maxW = 1024, quality = 0.68) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleUnitFotos(event) {
+  const files = Array.from(event.target.files || []);
+  for (const file of files) {
+    if (unitFotosCompressed.length >= 10) {
+      alert('Maksimal 10 foto!');
+      break;
+    }
+    const base64 = await compressImageFile(file);
+    unitFotosCompressed.push(base64);
+  }
+  event.target.value = '';
+  renderUnitFotoGrid();
+}
+
+function renderUnitFotoGrid() {
+  document.getElementById('unitFotoCount').textContent = `${unitFotosCompressed.length} / 10 foto dipilih`;
+  document.getElementById('unitFotoGrid').innerHTML = unitFotosCompressed.map((src, i) => `
+    <div class="foto-thumb-wrap">
+      <img src="${src}" alt="Foto ${i+1}" />
+      <button type="button" class="foto-thumb-del" onclick="removeUnitFoto(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function removeUnitFoto(idx) {
+  unitFotosCompressed.splice(idx, 1);
+  renderUnitFotoGrid();
+}
+
+async function submitUnitKeluarMasuk() {
+  const payload = {
+    action: 'unit_keluar_masuk',
+    petugas: document.getElementById('unitPetugas').value.trim(),
+    customer: document.getElementById('unitCustomer').value.trim(),
+    nomorRangka: document.getElementById('unitRangka').value.trim(),
+    status: document.getElementById('unitStatus').value,
+    site: document.getElementById('unitSite').value,
+    fotos: unitFotosCompressed
+  };
+
+  if (!payload.petugas || !payload.customer || !payload.nomorRangka || !payload.status || !payload.site) {
+    alert('Harap lengkapi semua kolom wajib (*)!');
+    return;
+  }
+
+  const btn = document.getElementById('btnSubmitUnit');
+  const msg = document.getElementById('unitSubmitMsg');
+  btn.disabled = true;
+  btn.textContent = '⏳ Mengirim & Upload Foto...';
+  msg.style.display = 'none';
+
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    msg.style.display = 'block';
+    if (json.status === 'success') {
+      msg.className = 'info-box ok';
+      msg.textContent = `✅ Tersimpan! (${json.jumlahFoto} foto terupload ke Drive)`;
+      document.getElementById('unitCustomer').value = '';
+      document.getElementById('unitRangka').value = '';
+      document.getElementById('unitStatus').value = '';
+      document.getElementById('unitSite').value = '';
+      unitFotosCompressed = [];
+      renderUnitFotoGrid();
+    } else {
+      msg.className = 'info-box err';
+      msg.textContent = '❌ Gagal: ' + (json.message || 'Cek Apps Script');
+    }
+  } catch (err) {
+    msg.style.display = 'block';
+    msg.className = 'info-box err';
+    msg.textContent = '❌ Error jaringan: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💾 Simpan Unit Keluar-Masuk';
+  }
+}
   </script>
 </body>
 </html>
