@@ -390,9 +390,149 @@
   border-radius: 50%;
   margin-right: 4px;
 }
+/* ===== LOGIN OVERLAY (ala App Scanner) ===== */
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 9, 20, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.login-overlay.hidden { display: none; }
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 22px 18px;
+  text-align: center;
+}
+.login-preview-wrap {
+  width: 84px;
+  height: 104px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(103, 232, 249, 0.45);
+  background: rgba(5, 10, 24, 0.6);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: rgba(148, 163, 184, 0.55);
+}
+.login-preview-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+.login-preview-wrap img.show { display: block; }
+.login-err {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #fca5a5;
+  display: none;
+}
+.login-err.show { display: block; }
+
+/* ===== IDENTITAS + FOTO KECIL DI KANAN ===== */
+.identitas-row {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.identitas-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.petugas-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(5, 10, 24, 0.5);
+}
+.petugas-badge-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn-logout-mini {
+  border: 1px solid rgba(252, 165, 165, 0.45);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fee2e2;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.security-photo-box {
+  width: 78px;
+  min-height: 98px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  background: rgba(5, 10, 24, 0.55);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  color: rgba(148, 163, 184, 0.5);
+}
+.security-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+.security-photo-box img.show { display: block; }    
   </style>
 </head>
 <body>
+  <!-- Overlay Login Petugas -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card glass">
+    <div style="font-size:15px; font-weight:800; margin-bottom:4px;">🛡️ Login Patroli Pool TFT</div>
+    <div style="font-size:11.5px; color:#94a3b8; margin-bottom:14px;">Pilih nama & masukkan PIN petugas</div>
+
+    <div class="login-preview-wrap">
+      <span id="loginPhotoPh">👤</span>
+      <img id="loginPhotoImg" alt="Foto Security" />
+    </div>
+
+    <div class="field" style="text-align:left;">
+      <label>Nama Petugas Security</label>
+      <select id="loginNama" onchange="previewFotoLogin()">
+        <option value="">-- Pilih Nama Security --</option>
+      </select>
+    </div>
+
+    <div class="field" style="text-align:left;">
+      <label>PIN (4 Digit)</label>
+      <input type="text" id="loginPin" inputmode="numeric" maxlength="6" placeholder="Masukkan PIN" style="text-align:center; letter-spacing:4px; font-weight:700;" />
+    </div>
+
+    <button class="btn btn-primary" onclick="prosesLogin()">Masuk Patroli</button>
+    <div class="login-err" id="loginErr">Nama atau PIN salah!</div>
+  </div>
+</div>
   <div class="aurora-bg">
     <div class="orb orb-1"></div>
     <div class="orb orb-2"></div>
@@ -454,13 +594,32 @@
     <!-- Step 1: Identitas & Scan QR -->
     <div class="card glass">
       <div class="card-title"><span>1. Identitas & Cek Posisi GPS</span></div>
-      <div class="field">
-        <label>Nama Petugas Security <span class="req">*</span></label>
-        <select id="petugas">
-          <option value="">-- Pilih Nama Security --</option>
-        </select>
+      <div class="identitas-row">
+    <div class="identitas-left">
+      <div class="petugas-badge">
+        <div style="min-width:0;">
+          <div style="font-size:10px; color:#94a3b8;">Petugas Aktif</div>
+          <div class="petugas-badge-name" id="activePetugasName">-</div>
+        </div>
+        <button class="btn-logout-mini" onclick="logoutPetugas()">Ganti</button>
       </div>
-      <button class="btn btn-primary" id="btnOpenScan" onclick="cekPosisiGPS()">📍 Cek Posisi GPS Titik Patroli</button>
+
+      <!-- Select asli disembunyikan agar fungsi submit lama tetap jalan -->
+      <select id="petugas" style="display:none;">
+        <option value="">-- Pilih Nama Security --</option>
+      </select>
+
+      <button class="btn btn-primary" id="btnOpenScan" onclick="cekPosisiGPS()">
+        📍 Cek Posisi GPS Titik Patroli
+      </button>
+    </div>
+
+    <!-- Kotak Foto Security Kecil di Kanan -->
+    <div class="security-photo-box">
+      <span id="securityPhotoPlaceholder">👤</span>
+      <img id="securityPhotoImg" alt="Foto Security" />
+    </div>
+  </div>
       <div class="scanner-shell" id="scannerShell">
         <div id="reader"></div>
         <div class="scanner-controls">
@@ -1230,6 +1389,115 @@ function cekPosisiGPS() {
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
 }
+    const FOTO_SECURITY_MAP = {
+  "BOBY SUBIARDI": "ID_FILE_BOBY",
+  "DEDI AGUS SURYANINGRAT": "ID_FILE_DEDI",
+  "DUDI ISKANDAR": "ID_FILE_DUDI",
+  "JUJU SUKARNO": "ID_FILE_JUJU",
+  "SAMSUDIN": "ID_FILE_SAMSUDIN",
+  "SUHANDOKO": "ID_FILE_SUHANDOKO",
+  "SUHARNA": "ID_FILE_SUHARNA",
+  "WASTAM": "ID_FILE_WASTAM",
+  "WAWAN RIDWAN": "ID_FILE_WAWAN"
+};
+
+// PIN sementara seragam 1234 (bisa dibedakan per petugas)
+const PIN_SECURITY_MAP = {
+  "DEFAULT": "1234"
+};
+
+function getDriveThumb(fileId) {
+  return fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w300` : '';
+}
+
+function isiDropdownLogin() {
+  const loginSel = document.getElementById('loginNama');
+  if (!loginSel) return;
+  loginSel.innerHTML = '<option value="">-- Pilih Nama Security --</option>';
+  Object.keys(FOTO_SECURITY_MAP).forEach(nama => {
+    const opt = document.createElement('option');
+    opt.value = nama;
+    opt.textContent = nama;
+    loginSel.appendChild(opt);
+  });
+}
+
+function previewFotoLogin() {
+  const nama = document.getElementById('loginNama').value;
+  const img = document.getElementById('loginPhotoImg');
+  const ph = document.getElementById('loginPhotoPh');
+  const fileId = FOTO_SECURITY_MAP[nama];
+  if (fileId && !fileId.startsWith('ID_FILE_')) {
+    img.src = getDriveThumb(fileId);
+    img.classList.add('show');
+    if (ph) ph.style.display = 'none';
+  } else {
+    img.removeAttribute('src');
+    img.classList.remove('show');
+    if (ph) ph.style.display = 'block';
+  }
+}
+
+function terapkanSesiPetugas(nama) {
+  const sel = document.getElementById('petugas');
+  if (sel) {
+    // Pastikan option ada di select tersembunyi
+    if (![...sel.options].some(o => o.value === nama)) {
+      const opt = document.createElement('option');
+      opt.value = nama;
+      opt.textContent = nama;
+      sel.appendChild(opt);
+    }
+    sel.value = nama;
+  }
+  const nameEl = document.getElementById('activePetugasName');
+  if (nameEl) nameEl.textContent = nama || '-';
+
+  const img = document.getElementById('securityPhotoImg');
+  const ph = document.getElementById('securityPhotoPlaceholder');
+  const fileId = FOTO_SECURITY_MAP[nama];
+  if (fileId && !fileId.startsWith('ID_FILE_')) {
+    img.src = getDriveThumb(fileId);
+    img.classList.add('show');
+    if (ph) ph.style.display = 'none';
+  } else {
+    img.removeAttribute('src');
+    img.classList.remove('show');
+    if (ph) ph.style.display = 'block';
+  }
+}
+
+function prosesLogin() {
+  const nama = document.getElementById('loginNama').value;
+  const pin = document.getElementById('loginPin').value.trim();
+  const errEl = document.getElementById('loginErr');
+  const pinBenar = PIN_SECURITY_MAP[nama] || PIN_SECURITY_MAP.DEFAULT;
+
+  if (!nama || pin !== pinBenar) {
+    errEl.classList.add('show');
+    return;
+  }
+  errEl.classList.remove('show');
+  localStorage.setItem('pool_tft_petugas', nama);
+  terapkanSesiPetugas(nama);
+  document.getElementById('loginOverlay').classList.add('hidden');
+}
+
+function logoutPetugas() {
+  localStorage.removeItem('pool_tft_petugas');
+  document.getElementById('loginPin').value = '';
+  document.getElementById('loginOverlay').classList.remove('hidden');
+}
+
+// Jalankan saat halaman dibuka
+window.addEventListener('DOMContentLoaded', () => {
+  isiDropdownLogin();
+  const saved = localStorage.getItem('pool_tft_petugas');
+  if (saved) {
+    terapkanSesiPetugas(saved);
+    document.getElementById('loginOverlay').classList.add('hidden');
+  }
+});
   </script>
 </body>
 </html>
