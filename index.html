@@ -441,7 +441,7 @@
 <!-- Peta Area Pool TFT -->
 <div class="card glass">
   <div class="card-title">
-    <span>🗺️ Peta Area & Titik Patroli (Radius 30m)</span>
+    <span>🗺️ Peta Area & Titik Patroli (Radius 15m)</span>
     <button class="btn btn-glass btn-sm" style="width:auto; padding:5px 10px; font-size:11px;" onclick="centerKeLokasiSaya()">🎯 Posisi Saya</button>
   </div>
   <div id="patrolMap"></div>
@@ -1210,7 +1210,7 @@ function cekPosisiGPS() {
         }
 
         // Tampilkan info sukses (pakai elemen info-box yang sudah ada atau toast)
-        const infoEl = document.getElementById('scanInfo') || document.getElementById('toast');
+        const infoEl = document.getElementById('scanResultBox') || document.getElementById('toast');
         if (infoEl) {
           infoEl.className = 'info-box ok';
           infoEl.style.display = 'block';
