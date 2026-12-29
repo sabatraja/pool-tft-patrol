@@ -808,18 +808,18 @@ const CHECKLIST_ITEMS = [
     }
 
     function renderChecklist() {
-      checklistState = {};
-      CHECKLIST_ITEMS.forEach(i => checklistState[i.key] = 'OK');
-      document.getElementById('checklistContainer').innerHTML = CHECKLIST_ITEMS.map(item => `
-        <div class="check-row">
-          <span>${item.label}</span>
-          <div class="toggle-group">
-            <button type="button" class="toggle-btn active-ok" id="btn_${item.key}_OK" onclick="setCheck('${item.key}','OK')">OK</button>
-            <button type="button" class="toggle-btn" id="btn_${item.key}_NOK" onclick="setCheck('${item.key}','NOT OK')">NOT OK</button>
-          </div>
+    checklistState = {};
+    CHECKLIST_ITEMS.forEach(i => checklistState[i.key] = '');
+    document.getElementById('checklistContainer').innerHTML = CHECKLIST_ITEMS.map(item => `
+      <div class="check-row">
+        <span>${item.label}</span>
+        <div class="toggle-group">
+          <button type="button" class="toggle-btn" id="btn_${item.key}_OK" onclick="setCheck('${item.key}','OK')">OK</button>
+          <button type="button" class="toggle-btn" id="btn_${item.key}_NOK" onclick="setCheck('${item.key}','NOT OK')">NOT OK</button>
         </div>
-      `).join('');
-    }
+      </div>
+    `).join('');
+  }
     function setCheck(key, val) {
       checklistState[key] = val;
       document.getElementById(`btn_${key}_OK`).className = 'toggle-btn' + (val === 'OK' ? ' active-ok' : '');
