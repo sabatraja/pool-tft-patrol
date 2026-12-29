@@ -757,7 +757,10 @@
         <option value="TFT">TFT (Pool TFT)</option>
       </select>
     </div>
-
+<div class="field">
+      <label>Keterangan (Opsional)</label>
+      <textarea id="unitKeterangan" placeholder="Catatan tambahan, kondisi unit, dll..."></textarea>
+    </div>
     <div class="field">
       <label>Foto Unit (Maks. 10 Foto, Otomatis Kompres)</label>
       <input type="file" id="unitFotoInput" accept="image/*" multiple capture="environment" onchange="handleUnitFotos(event)" />
@@ -1715,6 +1718,7 @@ async function submitUnitKeluarMasuk() {
     nomorRangka: document.getElementById('unitRangka').value.trim(),
     status: document.getElementById('unitStatus').value,
     site: document.getElementById('unitSite').value,
+    keterangan: document.getElementById('unitKeterangan').value.trim(),
     fotos: unitFotosCompressed
   };
 
@@ -1736,16 +1740,17 @@ async function submitUnitKeluarMasuk() {
     });
     const json = await res.json();
     msg.style.display = 'block';
-    if (json.status === 'success') {
-      msg.className = 'info-box ok';
-      msg.textContent = `✅ Tersimpan! (${json.jumlahFoto} foto terupload ke Drive)`;
-      document.getElementById('unitCustomer').value = '';
-      document.getElementById('unitRangka').value = '';
-      document.getElementById('unitStatus').value = '';
-      document.getElementById('unitSite').value = '';
-      unitFotosCompressed = [];
-      renderUnitFotoGrid();
-    } else {
+   if (json.status === 'success') {
+          msg.className = 'info-box ok';
+          msg.textContent = `✅ Tersimpan! (${json.jumlahFoto} foto terupload ke Drive)`;
+          document.getElementById('unitCustomer').value = '';
+          document.getElementById('unitRangka').value = '';
+          document.getElementById('unitStatus').value = '';
+          document.getElementById('unitSite').value = '';
+          document.getElementById('unitKeterangan').value = '';
+          unitFotosCompressed = [];
+          renderUnitFotoGrid();
+        } else {
       msg.className = 'info-box err';
       msg.textContent = '❌ Gagal: ' + (json.message || 'Cek Apps Script');
     }
